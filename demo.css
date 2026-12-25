@@ -58,7 +58,7 @@
  .door-note{font-size:12px}
  .door .brand{font-size:21px}
  .door .language{font-size:13px;gap:5px}
- .inside .top .language span,.switch-role span,.demo-picker span,.kt-head .ai-tools{display:none}
+ .inside .top .language span,.switch-role span,.demo-picker span,.inside .kt-head .ai-tools{display:none!important}
  .inside .kt-head{margin-bottom:0}
  .demo-picker select{font-size:16px}
  .inside .top .row{gap:3px}
