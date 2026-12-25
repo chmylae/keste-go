@@ -1,0 +1,68 @@
+.campus-link{display:inline-flex;align-items:center;gap:8px;margin-top:20px;color:#284fbd;text-decoration:none;font-size:15px;font-weight:600;min-height:44px}
+.door-role small{display:block}
+.door{--side:min(92%,1200px);min-height:100svh;background:#f6f8fd;color:#142442}
+.door .top,.door main{width:var(--side);margin:auto}
+.door header{padding:24px 0}
+.door main{display:grid;grid-template-columns:1fr 1.08fr;align-items:center;gap:7%;min-height:calc(100svh - 128px);padding:12px 0 42px}
+.door-intro{padding-left:4%}
+.door-label,.door-note,.switch-role,.demo-picker,.summary-row{display:flex;align-items:center;gap:9px}
+.door-label{font-size:14px;color:#3156b9;font-weight:650}
+.door-label i{width:8px;height:8px;border-radius:50%;background:#3776f6;box-shadow:0 0 0 4px #dfeaff}
+.door h1{font-size:clamp(40px,5vw,66px);margin:20px 0 12px;letter-spacing:-.055em;line-height:1.02}
+.door-intro p{font-size:17px;line-height:1.4}
+.door-options{display:grid;gap:13px;margin:30px 0 22px}
+.door-role{display:flex;justify-content:flex-start;text-align:left;padding:18px 20px;gap:16px;border-radius:21px;background:white;border:1px solid #dee6f3;box-shadow:0 6px 18px #1d3d7806}
+.door-role>span{width:49px;height:49px;border-radius:16px;display:grid;place-items:center;background:#e1ebff;color:#2252d9}
+.door-role:nth-child(2)>span{background:#e0f6ef;color:#147865}
+.door-role>span svg{width:25px;height:25px}
+.door-role>svg{margin-left:auto;color:#506584}
+.door-role:hover,.door-role:focus-visible{border-color:#7d9ae6;transform:translateY(-2px);box-shadow:0 9px 23px #2156ae14}
+.door-role b{font-size:18px;letter-spacing:-.02em;font-weight:650}
+.door-role small{font-weight:400;margin-top:2px}
+.door-note{font-size:13px}
+.door-note svg{width:16px}
+.door-art{position:relative;isolation:isolate;border-radius:32px;overflow:hidden;background:linear-gradient(20deg,#102f98 10%,#3266eb 85%);min-height:min(680px,78svh);display:flex;align-items:flex-end;padding:9%;color:white}
+.door-art:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#091a4ce6,transparent 70%),url('assets/campus.png') center / cover;z-index:-1}
+.door-art span{font-size:17px;display:block;margin-bottom:13px;font-weight:600}
+.door-art b{font-size:clamp(30px,3.6vw,52px);letter-spacing:-.045em;line-height:1.05}
+.demo-picker{margin:12px 0 15px;padding-inline:15px;min-height:48px;position:relative;width:100%;background:var(--glass);border-radius:14px;border:1px solid var(--line);color:var(--mute);font-size:13px}
+.demo-picker select{flex:1;appearance:none;border:none;background:transparent;color:var(--ink);min-height:44px;padding:0 25px 0 7px;min-width:0;font-weight:600;font-size:15px}
+.demo-picker select option{background:var(--surface);color:var(--text)}
+.demo-picker svg:last-child{position:absolute;right:14px;pointer-events:none}
+.demo-picker svg{width:17px}
+.sample-pill{font-weight:650;background:var(--wash);color:var(--sk-strong);padding:5px 12px;border-radius:18px;font-size:12px}
+.switch-role{font-size:14px;min-width:42px;min-height:44px}
+.summary-row{display:grid;grid-template-columns:1fr 1.3fr 22px;gap:12px;font-size:14px;padding:7px 0}
+.summary-row i{height:9px;border-radius:5px;background:linear-gradient(to right,#3064ea var(--n),#e5edff var(--n))}
+.summary-week,.local-note{margin:17px 0;font-size:14px}
+.summary-week b{color:var(--blue)}
+.sk-tabs{justify-content:start;gap:18px}
+.sk-privacy{color:#5b6987;background:#eff3ff;font-size:13px;padding:10px 14px;border-radius:11px;margin-bottom:18px}
+.kt-head .ai-tools:empty,.phone-group{display:none}
+@media screen and (max-width:760px){
+ .door{--side:min(90%,460px)}
+ .door header{padding:calc(env(safe-area-inset-top) + 14px) 0 15px}
+ .door main{display:flex;flex-direction:column;min-height:0;align-items:stretch;gap:0;padding:0 0 calc(env(safe-area-inset-bottom) + 20px)}
+ .door-intro{padding:0}
+ .door-art{order:-1;min-height:clamp(132px,24svh,230px);border-radius:23px;margin-bottom:26px;padding:22px}
+ .door-art span{display:none}
+ .door-art b{font-size:29px}
+ .door-art:before{background:linear-gradient(45deg,#071642de,transparent 85%),url('assets/campus.png') center 52% / cover}
+ .door-label{font-size:13px}
+ .door h1{font-size:clamp(29px,7.6vw,37px);margin:14px 0 9px}
+ .door-intro p{font-size:15px}
+ .door-options{margin:20px 0 17px;gap:11px}
+ .door-role{min-height:81px;padding:12px 14px;gap:13px;border-radius:18px}
+ .door-role b{font-size:17px}
+ .door-role>span{width:43px;height:43px;border-radius:14px}
+ .door-note{font-size:12px}
+ .door .brand{font-size:21px}
+ .door .language{font-size:13px;gap:5px}
+ .inside .top .language span,.switch-role span,.demo-picker span,.kt-head .ai-tools{display:none}
+ .inside .kt-head{margin-bottom:0}
+ .demo-picker select{font-size:16px}
+ .inside .top .row{gap:3px}
+}
+@media(max-width:370px){.door .language svg:last-of-type{display:none}.door .brand svg{width:30px}.door-art{min-height:100px;margin-bottom:17px}.door-role{padding:9px 11px}.inside .top .brand{font-size:18px}}
+@media print{.demo-picker,.sample-pill,.switch-role{display:none}}
+
