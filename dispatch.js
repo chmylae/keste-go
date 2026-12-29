@@ -3,6 +3,9 @@
 // Codes travel between both sites. Keep all user-supplied labels plain text here.
 const DispatchUI = (() => {
  const reasons={
+  elapsed:'Сабақ басталды. Алдағы күнді таңдаңыз.|Пара уже началась. Переносить можно только будущие пары.|The class has started. Only future classes can be moved.',
+  identical:'Екі сабақ бірдей.|Здесь уже такая же пара этой группы.|This group has the same class here.',
+  peer_busy:'Екінші оқытушы бос емес.|Второй преподаватель занят в это время.|The other teacher is unavailable.',
   once_ok:'Тек таңдалған күндер өзгереді.|Изменение касается только выбранных дат.|Only the selected dates are affected.',
   once_review:'Бір реттік өзгерісті әкімші қарайды.|Разовое изменение требует решения администратора.|This one-time change needs admin review.',
   swap:'Екі сабақтың орны ауысты.|Обе пары поменялись местами.|Both classes switched periods.',
@@ -38,6 +41,49 @@ const DispatchUI = (() => {
   const field=k=>labels?.[k]||catalog?.[k]?.find(x=>x.id===change[k])?.name||'—'
   return `${weekdays[change.day]?.split('|')[lang]||'—'}, ${field('slots')} · ${field('rooms')}`
  }
- return {reason,place}
+ function drag(root,onDrop){
+  let source,target
+  function highlight(cell){
+   if(target===cell)return
+   target?.classList.remove('drop-hover')
+   target=cell
+   target?.classList.add('drop-hover')
+  }
+  function reset(){
+   highlight(null)
+   source?.classList.remove('drag-source')
+   source=null
+   root.classList.remove('drag-active')
+  }
+  root.addEventListener('dragstart',e=>{
+   const card=e.target.closest('[draggable=true][data-grab]')
+   if(!card)return
+   source=card
+   e.dataTransfer.effectAllowed='move'
+   e.dataTransfer.setData('text/plain',card.dataset.grab)
+   card.classList.add('drag-source')
+   root.classList.add('drag-active')
+  })
+  root.addEventListener('dragover',e=>{
+   if(!source)return
+   const cell=e.target.closest('[data-drop-day]')
+   highlight(cell)
+   if(cell){e.preventDefault();e.dataTransfer.dropEffect='move'}
+  })
+  root.addEventListener('dragleave',e=>{
+   if(target&&!target.contains(e.relatedTarget))highlight(null)
+  })
+  root.addEventListener('drop',e=>{
+   if(!source)return
+   e.preventDefault()
+   const cell=e.target.closest('[data-drop-day]'),card=source
+   reset()
+   if(cell&&card.isConnected&&!cell.contains(card))
+    onDrop(card.dataset.grab,cell.dataset.dropDay,cell.dataset.dropSlot||'',cell)
+  })
+  document.addEventListener('dragend',reset)
+  window.addEventListener('blur',reset)
+ }
+ return {reason,place,drag}
 })()
 

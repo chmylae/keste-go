@@ -313,13 +313,18 @@ def notify_students(conn, old, new):
             add(key, snapshot(before.pop((key, row["id"]), None)), snapshot(row))
         for (key, _), row in before.items():
             add(key, snapshot(row), None)
-        # Date exceptions are appended independently of the weekly template.
-        known = {m["id"] for m in smart.moves(old)}
+        # Students need the last published position, even on the second move.
+        known = {m["id"]:m for m in smart.moves(old)}
         for move in smart.moves(new):
-            if move["id"] not in known:
-                row = move["base"]
-                add(group(row), snapshot(row, move["source"]),
-                    snapshot({**row, **move["destination"]}, move["target"]))
+            prior = known.pop(move["id"], None)
+            row = move["base"]
+            old_place = (snapshot(smart.moved_row(prior),prior["target"]) if prior
+                         else snapshot(row,move["source"]))
+            add(group(row), old_place, snapshot(smart.moved_row(move),move["target"]))
+        for move in known.values():
+            row = move["base"]
+            add(group(row), snapshot(smart.moved_row(move),move["target"]),
+                snapshot(row,move["source"]))
         covers = smart.dates(old)
         for stamp, entries in smart.dates(new).items():
             for lid, cover in entries.items():
@@ -420,9 +425,11 @@ def supersede_requests(conn, r):
                for field in ("rooms", "slots")}
     for key, raw in pending:
         item = json.loads(raw)
-        if (not same_lesson(lessons.get(item["lesson"]), item["before"])
+        def lookup(lid, stamp):
+            return smart.lesson(r,lid,stamp) if stamp else lessons.get(lid)
+        if (not same_lesson(lookup(item["lesson"],item.get("date")), item["before"])
                 or (item.get("swapBefore") and
-                    not same_lesson(lessons.get(item["swapBefore"]["id"]),item["swapBefore"]))
+                    not same_lesson(lookup(item["swapBefore"]["id"],item.get("targetDate")),item["swapBefore"]))
                 or any(item["changes"][f] not in ids for f, ids in targets.items())):
             conn.execute("UPDATE requests SET status='superseded' WHERE org=? AND id=?",
                          (r["id"], key))
@@ -496,26 +503,26 @@ def dated_options(conn,r,before,p):
     for period in result["periods"]:
         swap=period["swap"]
         if swap:
-            peer=next(x for x in r["publicData"] if x["id"]==swap["id"])
+            peer=smart.lesson(r,swap["id"],p["targetDate"])
             swap["review"]=not automatic(r) or peer["teacherId"]!=before["teacherId"]
     return result
 
 
-def dated_request(conn,uid,teacher,r,p,before,values,preview):
+def dated_request(conn,uid,teacher,r,p,before,values,preview,*,admin=False):
     source,target=p.get("sourceDate"),p.get("targetDate")
     check(not p.get("substitute") and not p.get("flex"))
     result=dated_options(conn,r,before,p)
     check(p.get("dateRevision")==result["revision"],"stale")
     check(values["day"]==result["day"])
-    period=next(o for o in result["periods"] if o["slot"]==values["slots"])
-    check(values["rooms"] in period["rooms"],"busy")
+    period=next((o for o in result["periods"] if o["slot"]==values["slots"]),None)
+    check(period and values["rooms"] in period["rooms"],"busy")
     swap=period["swap"]
     check((swap or {}).get("id")==p.get("swapId"),"stale")
-    review=not automatic(r) or bool(swap and swap["review"])
+    review=not admin and (not automatic(r) or bool(swap and swap["review"]))
     detail={}
     if swap:
         check(p.get("returnRoom")==swap["returnRoom"],"stale")
-        peer=next(x for x in r["publicData"] if x["id"]==swap["id"])
+        peer=smart.lesson(r,swap["id"],target)
         back=dict(day=before["day"],slots=before["slotId"],rooms=swap["returnRoom"])
         detail=dict(swapBefore=peer,swapChanges=back,swapLabels=labels(r["catalog"],back))
     requested={(source,before["id"])}
@@ -539,12 +546,13 @@ def dated_request(conn,uid,teacher,r,p,before,values,preview):
         smart.apply_occurrence(conn,r,item,check)
         r["revision"]=secrets.token_hex(16)
         conn.execute("UPDATE organizations SET record=? WHERE id=?",(json.dumps(r),r["id"]))
-    conn.execute("INSERT INTO requests VALUES(?,?,?,?,?)",(item["id"],r["id"],teacher,json.dumps(item),status))
+    if not admin:
+        conn.execute("INSERT INTO requests VALUES(?,?,?,?,?)",(item["id"],r["id"],teacher,json.dumps(item),status))
 
 
 def change_request(conn, uid, teacher, r, p, preview=False):
-    before = next((x for x in r.get("publicData") or [] if
-                   x["id"] == p["lesson"] and x["teacherId"] == teacher), None)
+    before = smart.lesson(r,p["lesson"],p.get("sourceDate"))
+    check(before and before["teacherId"]==teacher, "stale")
     auto = automatic(r)
     check(same_lesson(before, p["before"]) and (not auto or before == p["before"]), "stale")
     catalog = r["catalog"]
@@ -693,9 +701,8 @@ def api(conn, action, p):
         check(role=="teacher","denied")
         if action == "freeOptions":
             check(p.get("day") in list("0123456"))
-            before = next((l for l in r.get("publicData") or [] if l["id"] == p.get("lesson")
-                           and l["teacherId"] == teacher), None)
-            check(before and before == p.get("before"), "stale")
+            before = smart.lesson(r,p.get("lesson"),p.get("sourceDate"))
+            check(before and before["teacherId"]==teacher and before == p.get("before"), "stale")
             if "sourceDate" in p or "targetDate" in p:
                 return dated_options(conn,r,before,p)
             covers = smart.dates(r) or smart.moves(r)

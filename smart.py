@@ -22,6 +22,19 @@ def moves(r):
     return [m for m in r.get("dateMoves", []) if max(m["source"], m["target"]) >= cutoff]
 
 
+def moved_row(m):
+    return dict(m["base"], **m["destination"], id=m["id"], moveDate=m["target"],
+                movedFrom=m["source"], originalId=m["base"]["id"])
+
+
+def lesson(r, lid, stamp=None):
+    if stamp:
+        for m in moves(r):
+            if m["id"] == lid and m["target"] == stamp:
+                return moved_row(m)
+    return next((row for row in r.get("publicData") or [] if row["id"] == lid), None)
+
+
 def daily(r, stamp, overlays=None):
     day = str(date.fromisoformat(stamp).weekday())
     changes = dates(r).get(stamp, {}) if overlays is None else overlays
@@ -34,8 +47,7 @@ def daily(r, stamp, overlays=None):
             for l in r.get("publicData") or [] if l["day"] == day and l["id"] not in removed]
     for m in active:
         if m["target"] == stamp:
-            rows.append(dict(m["base"], **m["destination"], id=m["id"], moveDate=stamp,
-                             movedFrom=m["source"], originalId=m["base"]["id"]))
+            rows.append(moved_row(m))
     return rows
 
 
@@ -133,7 +145,7 @@ def occurrence_options(conn, r, before, source, target, check):
     check(not bookings.started(source,before["slots"],clock),"elapsed")
     dates_used = {source,target}
     days = {d:daily(r,d) for d in dates_used}
-    check(before in days[source],"stale")
+    check(not before.get("coverDate") and before in days[source],"stale")
     policy = r.get("dispatch") or {}
     gid = before.get("groupId")
     check(gid and gid in policy.get("sizes",{}) and policy.get("rooms"),"metadata")
@@ -151,17 +163,24 @@ def occurrence_options(conn, r, before, source, target, check):
         if day not in policy["days"]:
             return "day",[],None
         original = source == target and sid == before["slotId"]
-        peer = next((l for l in days[target] if l!=before and group_key(l)==gid and l["slotId"]==sid),None)
-        if peer and (peer.get("coverDate") or peer.get("moveDate")):
+        occupants = [l for l in days[target] if l!=before and l["slotId"]==sid and
+                     (group_key(l)==gid or l["teacherId"]==before["teacherId"])]
+        if len(occupants)>1:
+            return "teacher_busy",[],None
+        peer = occupants[0] if occupants else None
+        if peer and peer.get("coverDate"):
             return "dated",[],None
-        if peer and (peer["teacherId"],peer["subjects"])==(before["teacherId"],before["subjects"]):
+        if peer and group_key(peer)==gid and (peer["teacherId"],peer["subjects"])==(before["teacherId"],before["subjects"]):
             return "identical",[],None
         remaining = {d:[l for l in rows if not (d==source and l==before or d==target and l==peer)]
                      for d,rows in days.items()}
         taken = reserved | {(d,l["slotId"],l["roomId"]) for d,rows in remaining.items() for l in rows}
         def free(d,s,row):
+            needed = policy["sizes"].get(row.get("groupId")) if row else size
+            if not needed:
+                return []
             return [x["id"] for x in r["catalog"]["rooms"]
-                    if (d,s,x["id"]) not in taken and policy["rooms"][x["id"]]["capacity"]>=size
+                    if (d,s,x["id"]) not in taken and policy["rooms"][x["id"]]["capacity"]>=needed
                     and (not row or policy["rooms"][x["id"]]["type"]==policy["rooms"][row["roomId"]]["type"])]
         rooms = free(target,sid,None)
         if original:
@@ -191,7 +210,7 @@ def occurrence_options(conn, r, before, source, target, check):
                     for l in days[target]):
                     error="peer_busy"
                 return error,[],None
-        return None,rooms,dict(id=peer["id"],subject=peer["subjects"],returnRoom=back,
+        return None,rooms,dict(id=peer["id"],subject=peer["subjects"],group=peer["groups"],returnRoom=back,
                                revision=r["revision"]) if peer else None
 
     periods=[]
@@ -213,10 +232,21 @@ def apply_occurrence(conn,r,item,check):
     batch = moves(r)
     def put(row, start, end, change, labels):
         dest = dict(day=change["day"],slotId=change["slots"],roomId=change["rooms"],**labels)
-        batch.append(dict(id="once-"+secrets.token_hex(16),base=row,source=start,target=end,destination=dest))
+        # Replace a dated exception instead of nesting moves. A full undo
+        # restores the weekly occurrence and releases its protected slot.
+        if row.get("moveDate"):
+            original = next((m for m in batch if m["id"]==row["id"]), None)
+            check(original and moved_row(original)==row,"stale")
+            batch.remove(original)
+            base,start,key = original["base"],original["source"],original["id"]
+            if start==end and base["slotId"]==dest["slotId"] and base["roomId"]==dest["roomId"]:
+                return
+        else:
+            base,key = row,"once-"+secrets.token_hex(16)
+        batch.append(dict(id=key,base=base,source=start,target=end,destination=dest))
     put(before,source,target,values,item["changeLabels"])
     if peer:
-        check(peer in r["publicData"] and swap["id"]==peer["id"] and
+        check(peer==lesson(r,swap["id"],target) and swap["id"]==peer["id"] and
               swap["returnRoom"]==item["swapChanges"]["rooms"],"stale")
         put(peer,target,source,item["swapChanges"],item["swapLabels"])
     candidate=dict(r,dateMoves=batch)

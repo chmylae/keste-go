@@ -166,6 +166,18 @@ def api(conn, action, p):
         return {"record":current, "token":session(conn,org)}
 
     token = admin_session(conn, org, p)
+    if action in ("moveOptions","moveClass"):
+        check(p.get("revision")==current["revision"],"stale")
+        before = smart.lesson(current,p.get("lesson"),p.get("sourceDate"))
+        check(before, "stale")
+        if action=="moveOptions":
+            return portal.dated_options(conn,current,before,p)
+        # Date edits never replace or decrypt the administrator's weekly draft.
+        updated = dict(current)
+        portal.dated_request(conn,None,before["teacherId"],updated,p,before,p["changes"],False,admin=True)
+        portal.supersede_requests(conn,updated)
+        portal.notify_students(conn,current,updated)
+        return dict(revision=updated["revision"],dateMoves=updated["dateMoves"],inbox=inbox(conn,org))
     if action in bookings.ACTIONS:
         return bookings.api(conn,current,action,p,check,"admin","admin")
     if action == "logout":
@@ -293,7 +305,7 @@ class Changes:
         return {"cursor": cursor}
 
     def after_commit(self, action, p, result):
-        if action in ("save", "invite", "revoke"):
+        if action in ("save", "invite", "revoke", "moveClass"):
             org = p["org"]  # verified by admin_session
         elif action in ("request", "availability", "coverDay", "saveStyle", "reserveRoom", "cancelRoom", "readNotices"):
             org = result["org"]
@@ -445,7 +457,7 @@ class Handler(BaseHTTPRequestHandler):
                 handle=portal.api if self.is_go else api
                 result=handle(conn,action,p)
             self.changes.after_commit(action,p,result)
-            if action in ("save","request","coverDay","pushTest"):
+            if action in ("save","request","coverDay","pushTest","moveClass"):
                 student_push.WAKE.set()
             self.attempts.success(reservation)
             self.respond(json.dumps(result).encode())

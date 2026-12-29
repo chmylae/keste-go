@@ -568,6 +568,110 @@ const addButton=k=>btn('new:'+k,t(addNames[k]),'primary','plus')
 const roomTypes=['Аудитория|Аудитория|Classroom','Компьютерлік сынып|Компьютерный класс|Computer lab','Зертхана|Лаборатория|Lab','Спортзал|Спортзал|Gym','Басқа|Другое|Other']
 const dayShort=['Дс|Пн|Mon','Сс|Вт|Tue','Ср|Ср|Wed','Бс|Чт|Thu','Жм|Пт|Fri','Сб|Сб|Sat','Жс|Вс|Sun']
 let previewGroup='',previewDay=null
+let boardDate='',boardWeekly=false,boardSelection='',dropPlan=null,fetchingDrop=false
+const boardToday=()=>new Date(Date.now()+5*3600000).toISOString().slice(0,10)
+const boardStamp=i=>KesteAI.shift(KesteAI.monday(boardDate||boardToday()),+i)
+const weeklyTitle='Әр апта|Каждую неделю|Every week'
+const datedTitle='Тек осы күндер|Только эти даты|These dates only'
+const moveHint='Сабақты бос орынға сүйреңіз немесе екі ұяшықты кезекпен басыңыз. Екінші сабақ болса, олар орын ауыстырады.|Перетащите пару или нажмите сначала на неё, затем на нужное время. Если ячейка занята, проверим обмен.|Drag a class or select it and then its destination. An occupied slot starts a swap check.'
+function boardRows(weekly){
+ if(weekly)return publicRows(db)
+ const moves=record.dateMoves||[]
+ return days.flatMap((_,i)=>{
+  const stamp=boardStamp(i)
+  const removed=new Set(moves.filter(m=>m.source===stamp).map(m=>m.base.id))
+  const rows=record.publicData.filter(l=>+l.day===i&&!removed.has(l.id)).map(l=>{
+   const cover=record.dateCovers?.[stamp]?.[l.id]
+   return cover?{...l,teachers:record.roster.teachers[cover.teacherId],coverDate:stamp}:l
+  })
+  return rows.concat(moves.filter(m=>m.target===stamp).map(m=>({...m.base,...m.destination,id:m.id,moveDate:stamp})))
+ })
+}
+function refreshBoard(){
+ workspace()
+ q('.sk-scroll')?.scrollIntoView({block:'center',behavior:'instant'})
+}
+function moveBoard(){
+ boardSelection=''
+ if(!idOf('groups',previewGroup))previewGroup=db.lessons[0].groups
+ const dated=linked&&record.publicData?.length&&record.dispatch?.sizes&&autoMode()
+ const weekly=boardWeekly||!dated
+ const rows=boardRows(weekly).filter(l=>l.groupId===previewGroup)
+ const cols=days.map((_,i)=>i).filter(i=>i<5||rows.some(l=>+l.day===i)||record.dispatch?.days?.includes(String(i)))
+ const date=boardDate||boardToday()
+ const cell=(i,s)=>{
+  const l=rows.find(l=>+l.day===i&&l.slotId===s.id)
+  const blocked=!!l?.coverDate||(!weekly&&boardStamp(i)<boardToday())
+  const card=l?`<b>${esc(l.subjects)}</b><small>${esc(l.teachers)}</small><small>${esc(l.rooms)}</small>${l.moveDate?`<em>${t('Бір рет|Разово|One-time')}</em>`:l.coverDate?`<em>${t('Алмастыру|Замена|Cover')}</em>`:''}`:'＋'
+  return `<td data-drop-day="${i}" data-drop-slot="${esc(s.id)}"><button type="button" data-do="boardCell" ${blocked?'disabled':''} ${l?`draggable="${!blocked}" data-grab="${esc(l.id)}"`:`aria-label="${t(days[i])} ${esc(s.name)}"`}>${card}</button></td>`
+ }
+ return `<section class="sk-board" data-weekly="${weekly}">
+ <div class="sk-tools">${select('boardGroup',addNames.groups,listOptions(db.groups),previewGroup)}
+ ${dated?select('boardMode','Өзгерту|Изменить|Change',[['date',t(datedTitle)],['week',t(weeklyTitle)]],weekly?'week':'date'):`<b>${t(weeklyTitle)}</b>`}
+ ${weekly?'':`<div>${btn('boardPrev','‹','secondary')}<input type="date" aria-label="${t('Күн|Дата|Date')}" name="boardDate" value="${date}" min="${boardToday()}" max="${KesteAI.shift(boardToday(),90)}">${btn('boardNext','›','secondary')}</div>`}</div>
+ <p class="note" role="status">${t(moveHint)}</p>
+ <div class="sk-scroll"><table><thead><tr><th>${t('Уақыт|Время|Time')}</th>${cols.map(i=>`<th>${t(dayShort[i])} ${weekly?'':boardStamp(i).slice(5).split('-').reverse().join('.')}</th>`).join('')}</tr></thead>
+ <tbody>${db.slots.map(s=>`<tr><th>${esc(s.begin)}<br>${esc(s.end)}</th>${cols.map(i=>cell(i,s)).join('')}</tr>`).join('')}</tbody></table></div></section>`
+}
+function templateOptions(rows,lesson,d,slot){
+ const peer=rows.find(l=>l.day===d&&l.slotId===slot&&l.groupId===lesson.groupId)
+ const rest=rows.filter(l=>l!==lesson&&l!==peer)
+ function free(l,day,sid){
+  const other=rest.filter(o=>o.day===day&&o.slotId===sid)
+  if(other.some(o=>o.teacherId===l.teacherId))throw Error(t('Оқытушы бос емес|Преподаватель занят|Teacher is busy')+' · '+l.teachers)
+  const size=+idOf('groups',l.groupId).size
+  const rooms=db.rooms.filter(o=>+o.capacity>=size&&!other.some(x=>x.roomId===o.id)).map(o=>o.id)
+  if(!rooms.length)throw Error(DispatchUI.reason('no_rooms',lang))
+  return rooms
+ }
+ const rooms=free(lesson,d,slot)
+ if(!peer)return {rooms}
+ const back=free(peer,lesson.day,lesson.slotId)
+ return {rooms,swap:{id:peer.id,subject:peer.subjects,group:peer.groups,returnRoom:back.includes(peer.roomId)?peer.roomId:back[0]}}
+}
+async function dropAdmin(id,d,slot,cell){
+ if(fetchingDrop||busy||dlg.open||!db)return
+ const board=cell.closest('.sk-board')
+ const weekly=!board||board.dataset.weekly==='true'
+ const rows=boardRows(weekly),l=rows.find(x=>x.id===id)
+ if(!l)return
+ slot=slot||l.slotId
+ if(l.day===d&&l.slotId===slot)return
+ fetchingDrop=true;cell.classList.add('checking-drop')
+ try{
+  const args={revision:record.revision,lesson:id,sourceDate:boardStamp(l.day),targetDate:boardStamp(d)}
+  if(!weekly&&[args.sourceDate,args.targetDate].some(s=>s<boardToday()))throw Error(DispatchUI.reason('elapsed',lang))
+  const p=weekly?templateOptions(rows,l,d,slot):(await rpc('moveOptions',args)).periods.find(o=>o.slot===slot)
+  if(!cell.isConnected||dlg.open)return
+  if(!p?.rooms.length)throw Error(DispatchUI.reason(p?.code||'no_rooms',lang)||t('Басқа уақытты таңдаңыз|Выберите другое время|Choose another time'))
+  const {rooms,swap}=p
+  dropPlan={args,l,d,slot,swap}
+  const when=(day,s)=>[t(days[day]),weekly?'':boardStamp(day).split('-').reverse().join('.'),labelOf('slots',s)].filter(Boolean).join(' · ')
+  const from=when(l.day,l.slotId),to=when(d,slot)
+  const title=swap?'Сабақтарды алмастыру|Обменять пары|Swap classes':'Сабақты көшіру|Перенести пару|Move class'
+  const options=rooms.map(r=>[r,locationOf(idOf('rooms',r))])
+  modal(t(title),`<strong>${t(weekly?weeklyTitle:datedTitle)}</strong><div class="sk-route"><b>${esc(l.subjects)} · ${esc(l.groups)}</b><br>${esc(from)} → <b>${esc(to)}</b></div>`+
+   select('room','Жаңа уақыттағы кабинет|Кабинет на новое время|Room at new time',options,l.roomId)+
+   (swap?`<div class="sk-route"><b>${esc(swap.subject)} · ${esc(swap.group)}</b><br>${esc(to)} → <b>${esc(from)}</b><br>${esc(locationOf(idOf('rooms',swap.returnRoom)))}</div>`:''),
+   weekly?'dropWeek':'dropDate',title)
+ }catch(err){if(cell.isConnected)flash(err.message)}
+ finally{fetchingDrop=false;cell.classList.remove('checking-drop')}
+}
+DispatchUI.drag(host,dropAdmin)
+function selectBoardCell(button){
+ const board=button.closest('.sk-board'),cell=button.closest('td')
+ const id=boardSelection
+ board.querySelector('.picked')?.classList.remove('picked')
+ boardSelection=''
+ board.querySelector('.note').textContent=t(moveHint)
+ if(id){
+  if(button.dataset.grab!==id)dropAdmin(id,cell.dataset.dropDay,cell.dataset.dropSlot,cell)
+ }else if(button.dataset.grab){
+  boardSelection=button.dataset.grab
+  button.classList.add('picked')
+  board.querySelector('.note').textContent=t('Жаңа уақытты таңдаңыз|Теперь выберите новое время|Now select a new time')+' · '+button.querySelector('b').textContent
+ }
+}
 const menuIcon=k=>symbols[Object.keys(labels).indexOf(k)]
 function dayAgenda(){
  if(!idOf('groups',previewGroup))previewGroup=db.lessons[0]?.groups||db.groups[0]?.id
@@ -577,15 +681,16 @@ function dayAgenda(){
   previewDay=days.map((_,i)=>(today+i)%7).find(d=>week.some(o=>+o.day===d))??today
  }
  const entries=week.filter(o=>+o.day===previewDay).sort((a,b)=>idOf('slots',a.slots).begin.localeCompare(idOf('slots',b.slots).begin))
- const tabs=days.map((d,i)=>`<button type="button" data-do="weekday:${i}" aria-label="${t(d)}" aria-pressed="${previewDay===i}" class="${week.some(o=>+o.day===i)?'has-class':''}">${t(dayShort[i])}</button>`).join('')
+ const tabs=days.map((d,i)=>`<button type="button" data-do="weekday:${i}" data-drop-day="${i}" aria-label="${t(d)}" aria-pressed="${previewDay===i}" class="${week.some(o=>+o.day===i)?'has-class':''}">${t(dayShort[i])}</button>`).join('')
  return `<div class="agenda-head"><h2>${t('Топ кестесі|Расписание группы|Group timetable')}</h2>
  <select aria-label="${t(addNames.groups)}" name="previewGroup">${db.groups.map(g=>`<option value="${esc(g.id)}" ${g.id===previewGroup?'selected':''}>${esc(g.name)}</option>`).join('')}</select></div>
  <div class="week-strip">${tabs}</div>
+ <p class="note">${t('Апталық үлгі. Нақты күн үшін толық кестені ашыңыз.|Шаблон на каждую неделю. Для переноса на одну дату откройте «Всё расписание».|Weekly template. Open Full timetable to change a single date.')}</p>
  <div aria-live="polite"><div class="day-name">${t(days[previewDay])}<span>${entries.length}</span></div>
  ${entries.map(o=>{
   const slot=idOf('slots',o.slots)
   const room=idOf('rooms',o.rooms)
-  return `<article class="period"><div><b>${esc(slot.begin)}</b><small>${esc(slot.end)}</small></div>
+  return `<article class="period" draggable="true" data-grab="${esc(o.id)}" data-drop-day="${o.day}" data-drop-slot="${esc(o.slots)}"><div><b>${esc(slot.begin)}</b><small>${esc(slot.end)}</small></div>
   <div><b>${esc(labelOf('subjects',o.subjects))}</b><small>${esc(labelOf('teachers',o.teachers))}</small></div>
   <div>${icon('map-pin')}<span>${esc(locationOf(room))}</span></div></article>`
  }).join('')||`<p class="day-free">${icon('coffee')}${t('Бұл күні сабақ жоқ|На этот день занятий нет|No classes on this day')}</p>`}</div>
@@ -669,6 +774,7 @@ function workspace(){
  <main class="body-content"><div class="context ${home?'overview-title':''}">${heading}${linked?RoomBoard.trigger(t,icon):''}</div>
  ${section(page)}<p class="note bottom">SmartKeste · ${t(roles[0])}</p></main></section></div>`
  q('[data-do="logout"]').ariaLabel=t('Шығу|Выйти|Log out')
+ if(page==='lessons'&&db.lessons.length)q('.body-content .context').insertAdjacentHTML('afterend',moveBoard())
  icons();updateCount();if(page==='lessons')filterLessons()
  const refresher=q('[data-do="reload"]')
  if(refresher)refresher.ariaLabel=t('Жаңарту|Обновить|Refresh')
@@ -763,6 +869,25 @@ async function commit(action,data){
  }
  const next=structuredClone(db)
  if(cmd==='approve'||cmd==='reject')return decide(id,cmd==='approve')
+ if(cmd==='dropWeek'||cmd==='dropDate'){
+  const {args,l,d,slot,swap}=dropPlan
+  if(args.revision!==record.revision)throw Error(t(messages.stale))
+  const changes={day:d,slots:slot,rooms:data.room}
+  if(cmd==='dropDate'){
+   const result=await rpc('moveClass',{...args,dateRevision:args.revision,changes,...(swap?{swapId:swap.id,returnRoom:swap.returnRoom}:{})})
+   record={...record,revision:result.revision,dateMoves:result.dateMoves}
+   inbox=result.inbox
+   return
+  }
+  const moved=next.lessons.find(o=>o.id===l.id)
+  Object.assign(moved,changes)
+  if(swap){
+   const other=next.lessons.find(o=>o.id===swap.id)
+   Object.assign(other,{day:l.day,slots:l.slotId,rooms:swap.returnRoom})
+   validate(next,'lessons',other)
+  }
+  validate(next,'lessons',moved)
+ }
  if(cmd==='settings'){
  if(!data.name||!data.city)fail(nameLabel)
  if(all().some(r=>r.id!==record.id&&norm(r.name)===norm(data.name)&&norm(r.city)===norm(data.city)))fail(duplicate)
@@ -816,11 +941,18 @@ dlg.addEventListener('submit',async e=>{
    await rpc('revoke',{kind,id});await loadAccess()
  }else await commit(mode,data)
  if(mode==='row:lessons:')lessonQuery=scheduleDay=scheduleGroup=''
+ if(mode==='dropWeek'&&page==='home')previewDay=+dropPlan.d
  close();render()
+ if((mode==='dropWeek'||mode==='dropDate')&&page==='lessons'){
+  const cell=Array.from(host.querySelectorAll('.sk-board td')).find(el=>el.dataset.dropDay===dropPlan.d&&el.dataset.dropSlot===dropPlan.slot)
+  cell?.querySelector('button')?.focus({preventScroll:true})
+  cell?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
+ }
  if(mode==='planSave')flash(t('Жүктеме сақталды|Нагрузка сохранена|Workload saved'))
  else if(mode==='planApply'&&!record.autoPublish)flash(t('Жоба сақталды|Неделя сохранена в черновике|Timetable saved as draft'))
  else if(['create','login'].includes(mode))scrollTo(0,0)
  else if(mode==='withdraw')flash(t('Кесте жасырылды|Расписание скрыто|Schedule hidden'))
+ else if(mode==='dropDate'||mode==='dropWeek')flash(t(record.autoPublish?'Кесте жаңартылды|Расписание обновлено|Timetable updated':'Жоба сақталды|Черновик сохранён|Draft saved'))
  else if(linked&&record.autoPublish&&!equal(before,record.publicData))
   flash(t('Кесте Keste Go сайтында жаңартылды|Расписание обновлено в Keste Go|Schedule updated on Keste Go'))
  else if(mode.includes(':lessons:')&&!record.autoPublish)flash(t('Жоба сақталды|Черновик сохранён|Draft saved'))
@@ -836,6 +968,9 @@ document.addEventListener('change',e=>{
  if(el.name==='role'&&el.closest('[data-kind=invite]'))inviteForm(el.value)
  if(el.name==='filter'){parent=el.value;workspace()}
  if(el.name==='scheduleDay'){scheduleDay=el.value;filterLessons()}
+ if(el.name==='boardGroup'){previewGroup=el.value;refreshBoard()}
+ if(el.name==='boardMode'){boardWeekly=el.value==='week';refreshBoard()}
+ if(el.name==='boardDate'&&el.validity.valid&&el.value){boardDate=el.value;refreshBoard()}
  if(el.name==='scheduleGroup'){scheduleGroup=el.value;filterLessons()}
  if(el.name==='previewGroup'&&el.closest('.agenda')){previewGroup=el.value;changeAgenda('[name=previewGroup]')}
 
@@ -864,8 +999,14 @@ document.addEventListener('click',async e=>{
  const [cmd,id]=button.dataset.do.split(':')
  try{switch(cmd){
  case 'nav':modal(db.name,navigation()+portalLink());break
+ case 'boardCell':selectBoardCell(button);break
+ case 'boardNext':case 'boardPrev':{
+  const date=boardStamp(cmd==='boardNext'?7:-7)
+  boardDate=date<boardToday()?boardToday():date>KesteAI.shift(boardToday(),90)?KesteAI.shift(boardToday(),90):date
+  refreshBoard();break
+ }
  case 'weekday':previewDay=+id;changeAgenda('.week-strip [aria-pressed=true]');break
- case 'week':lessonQuery=scheduleDay=scheduleGroup='';page='lessons';workspace();window.scrollTo(0,0);break
+ case 'week':lessonQuery=scheduleDay=scheduleGroup='';page='lessons';workspace();window.scrollTo({top:0,behavior:'instant'});break
  case 'lang':modal(t('Тіл|Язык|Language'),['Қазақша','Русский','English'].map((s,i)=>btn('locale:'+i,s,'secondary',lang===i?'check':'globe')).join(''));break
  case 'locale':lang=+id;localStorage.setItem('sk.locale',lang);close();render();break
  case 'invite':inviteForm(page==='teachers'?'teacher':'student',id);break

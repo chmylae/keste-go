@@ -299,12 +299,12 @@ function teacherToolbar(anchor,groups){
 function teacherDayButton(anchor,i,full){
  const stamp=tDate(anchor,i)
  const label=`${text(days[i])} · ${tStamp(stamp)}`
- return `<button type="button" class="${stamp===view.today?'is-today':''}" data-action="day:${i}" aria-label="${label}" aria-pressed="${teacherMode==='day'&&day===String(i)}" ${stamp===view.today?'aria-current="date"':''}><span>${text(full?days[i]:abbr[i])}</span><b>${Number(stamp.slice(-2))}</b></button>`
+ return `<button type="button" data-drop-day="${i}" class="${stamp===view.today?'is-today':''}" data-action="day:${i}" aria-label="${label}" aria-pressed="${teacherMode==='day'&&day===String(i)}" ${stamp===view.today?'aria-current="date"':''}><span>${text(full?days[i]:abbr[i])}</span><b>${Number(stamp.slice(-2))}</b></button>`
 }
 function lessonAction(l,ix,live){
- const pending=view.requests.find(r=>r.lesson===l.id&&!r.date&&r.status==='pending')
+ const pending=view.requests.find(r=>r.lesson===l.id&&(!r.date||r.date===tDate(teacherWeek(),l.day))&&r.status==='pending')
  const flags=[live&&kt('now'),l.coverDate&&kt('cover'),l.moveDate&&text('Ауыстырылды|Перенесено|Moved'),pending&&text(statuses.pending)].filter(Boolean)
- return `<button type="button" data-action="lessonInfo:${esc(l.id)}" class="kt-lesson kt-c${ix%6}${live?' ongoing':''}${l.id===recent?.row?.id?' updated':''}" aria-label="${esc([l.subjects,l.groups,l.rooms,l.slots,...flags].join(' · '))}">
+ return `<button type="button" draggable="${!l.coverDate&&!pending}" data-grab="${esc(l.id)}" data-action="lessonInfo:${esc(l.id)}" class="kt-lesson kt-c${ix%6}${live?' ongoing':''}${l.id===recent?.row?.id?' updated':''}" aria-label="${esc([l.subjects,l.groups,l.rooms,l.slots,...flags].join(' · '))}">
   <span class="kt-course" data-course="${esc(l.subjects)}">${esc(l.subjects)}</span>
   <span class="kt-meta"><b>${esc(l.groups)}</b><span>${ic('map-pin')}${esc(l.rooms)}</span></span>
   ${flags.length?`<span class="kt-flags">${flags.join(' · ')}</span>`:''}
@@ -322,18 +322,51 @@ function teacherInfo(id){
   <small>${text(days[l.day])} · ${tStamp(stamp,{day:'numeric',month:'long'})}</small>
   <h3>${esc(l.subjects)}</h3>${line('clock-3',l.slots)}${line('users',l.groups)}${line('map-pin',l.rooms)}
   ${l.moveDate?line('calendar-check',text('Бастапқы күні|Перенесено с|Moved from')+' '+tStamp(l.movedFrom)):l.coverDate?line('calendar-check',kt('cover')+' · '+tStamp(stamp)):pending?line('clock',text(statuses.pending)):''}
-  <div class="kt-detail-actions">${l.coverDate||l.moveDate||pending?'':`
+  <div class="kt-detail-actions">${l.coverDate||pending?'':`
    <b>${text('Не істегіңіз келеді?|Что вы хотите сделать?|What would you like to do?')}</b>
    ${choice('move','calendar-clock','Сабақты ауыстыру|Перенести пару|Move class','Басқа күнді немесе бос уақытты таңдаңыз|Выбрать другую дату или свободное время|Choose a new date or time')}
    ${choice('swap','arrow-left-right','Екі сабақтың орнын ауыстыру|Поменять две пары местами|Swap two classes','Мысалы, 2-сабақты 4-сабақпен алмастыру|Например, вторую пару с четвёртой|For example, switch periods 2 and 4')}
    ${choice('roomOnly','door-open','Кабинетті ауыстыру|Сменить кабинет|Change room','Сабақ уақыты өзгермейді|Дата и время останутся прежними|Keep the date and time')}
-   ${view.automatic&&stamp>=view.today&&stamp<=KesteAI.shift(view.today,90)?choice('dateCover','user-round-plus','Бір сабаққа мұғалім табу|Найти замену на эту пару|Find one-time cover','Уақыт пен кабинет өзгермейді|Коллега проведёт эту пару вместо вас|A colleague teaches this class in your place'):''}
-   ${view.automatic?choice('weeklyCover','users','Оқытушыны апта сайын ауыстыру|Передать пару другому преподавателю|Reassign weekly class','Барлық аптаға|Изменится каждая неделя|Applies every week'):''}`}
+   ${!l.moveDate&&view.automatic&&stamp>=view.today&&stamp<=KesteAI.shift(view.today,90)?choice('dateCover','user-round-plus','Бір сабаққа мұғалім табу|Найти замену на эту пару|Find one-time cover','Уақыт пен кабинет өзгермейді|Коллега проведёт эту пару вместо вас|A colleague teaches this class in your place'):''}
+   ${!l.moveDate&&view.automatic?choice('weeklyCover','users','Оқытушыны апта сайын ауыстыру|Передать пару другому преподавателю|Reassign weekly class','Барлық аптаға|Изменится каждая неделя|Applies every week'):''}`}
    ${request||pending||l.moveDate?button('history',ic('history')+text(requestHistory),'link'):''}</div></div>`
  icons()
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
+function teacherDropError(code){
+ const reason=DispatchUI.reason(code,lang)||text(messages[code]||messages.invalid)
+ const box=modal.open?modal.querySelector('.kt-detail'):main.querySelector('.kt-how')
+ if(box){
+  const warn=document.createElement('div')
+  warn.className='kt-drop-error';warn.setAttribute('role','alert')
+  warn.textContent=reason
+  box.querySelector('.kt-drop-error')?.remove()
+  box.append(warn);warn.scrollIntoView({block:'nearest'})
+ }
+}
+let checkingDrop=false
+DispatchUI.drag(main,async(id,d,slot,cell)=>{
+ if(view?.role!=='teacher'||checkingDrop||modal.open)return
+ const current=view,anchor=teacherWeek()
+ const l=KesteAI.week(view,anchor).find(o=>o.id===id)
+ if(!l||l.coverDate)return
+ slot=slot||l.slotId
+ if(d===l.day&&slot===l.slotId)return
+ const from=tDate(anchor,l.day),to=tDate(anchor,d)
+ if(from<view.today||to<view.today)return teacherDropError('elapsed')
+ if(from>KesteAI.shift(view.today,90)||to>KesteAI.shift(view.today,90))return teacherDropError('invalid')
+ checkingDrop=true;cell.classList.add('checking-drop')
+ try{
+  const result=await action('freeOptions',{lesson:id,before:l,day:d,sourceDate:from,targetDate:to})
+  if(view!==current||modal.open||!cell.isConnected)return
+  const period=result.periods.find(p=>p.slot===slot)
+  if(!period?.rooms.length)return teacherDropError(period?.code||'no_rooms')
+  propose(l,null,period.swap?'swap':'move',{from,to,d,slot,once:true,comment:'',drag:true,result})
+ }catch(e){
+  if(view===current)teacherDropError(e.message)
+ }finally{checkingDrop=false;cell.classList.remove('checking-drop')}
+})
 function renderTeacher(){
  const anchor=teacherWeek()
  const all=KesteAI.week(view,anchor)
@@ -362,7 +395,7 @@ function renderTeacher(){
   <tbody>${slots.map((s,j)=>`<tr><th scope="row">${slotTime(s.name)}</th>${cols.map(i=>{
    const l=weekdayRows[i].get(s.id)
    const shown=l&&(!teacherGroup||teacherGroup===tGroup(l))
-   return `<td class="${tDate(anchor,i)===view.today?'kt-today-col':''}">${shown?card(l):isGap(i,j)?gapLabel:l?`<span class="kt-dash kt-other">${ic('users')}${esc(l.groups)}</span>`:'<span class="kt-dash">—</span>'}</td>`
+   return `<td data-drop-day="${i}" data-drop-slot="${esc(s.id)}" class="${tDate(anchor,i)===view.today?'kt-today-col':''}">${shown?card(l):isGap(i,j)?gapLabel:l?`<span class="kt-dash kt-other">${ic('users')}${esc(l.groups)}</span>`:'<span class="kt-dash">—</span>'}</td>`
   }).join('')}</tr>`).join('')}</tbody></table></div>`
  const daily=i=>{
   const rows=list.filter(l=>Number(l.day)===i)
@@ -371,8 +404,8 @@ function renderTeacher(){
    ${rows.length?slots.map((s,j)=>{
     const l=weekdayRows[i].get(s.id)
     const show=l&&(!teacherGroup||tGroup(l)===teacherGroup)
-    if(!show&&!isGap(i,j))return ''
-    return `<div class="kt-period${show&&active(l)?' current':''}">${slotTime(s.name)}${show?card(l):gapLabel}</div>`
+    if(!show&&!isGap(i,j)&&week)return ''
+    return `<div data-drop-day="${i}" data-drop-slot="${esc(s.id)}" class="kt-period${show&&active(l)?' current':''}">${slotTime(s.name)}${show?card(l):isGap(i,j)?gapLabel:`<span class="kt-dash">${l?esc(l.groups):text('Бос уақыт|Свободно|Free')}</span>`}</div>`
    }).join(''):noLessons}</section>`
  }
  const pending=view.requests.filter(r=>r.status==='pending').length
@@ -388,7 +421,7 @@ function renderTeacher(){
   ${changeCard()}<div role="alert"></div>
   ${Studio.widgets(next,all)}
   ${teacherToolbar(anchor,groups)}
-  <p class="kt-how">${ic('mouse-pointer-click')}${text('Сабақты ауыстыру немесе кабинетті өзгерту үшін кестедегі сабақты басыңыз.|Нажмите на пару в расписании, чтобы перенести её, обменять или сменить кабинет.|Select a class to move it, swap periods or change rooms.')}</p>
+  <p class="kt-how" role="status">${ic('mouse-pointer-click')}${text('Сабақты басқа уақытқа сүйреңіз немесе басыңыз. Бос емес ұяшыққа сүйресеңіз, алмасуды тексереміз.|Перетащите пару на нужное время или нажмите на неё. Если ячейка занята, проверим возможность обмена.|Drag a class to a time or tap it. If the cell is taken, we’ll check for a swap.')}</p>
   <div class="kt-print">${esc(view.name)} · ${esc(view.organization)}${teacherGroup?' · '+esc(groups.find(([id])=>id===teacherGroup)[1]):''}</div>
   ${Studio.month(anchor,teacherGroup)}
   ${week?list.length?grid()+`<div class="kt-narrow">${cols.map(daily).join('')}</div>`:noLessons:daily(Number(day))}
@@ -430,7 +463,7 @@ function teacherEvents(k,id){
  return true
 }
 setInterval(()=>{
- if(view?.role!=='teacher'||document.hidden||modal.open||document.querySelector('.k-ai[open]'))return
+ if(view?.role!=='teacher'||document.hidden||modal.open||checkingDrop||main.classList.contains('drag-active')||document.querySelector('.k-ai[open]'))return
  if(teacherDate!==new Date().toDateString()){
   pullSchedule().catch(()=>{})
   return
@@ -799,6 +832,10 @@ function propose(l,retry,kind='move',previous=null){
  const stamp=tDate(teacherWeek(),l.day)
  const occurrences=Array.from({length:14},(_,i)=>KesteAI.shift(KesteAI.monday(view.today),Number(l.day)+7*i))
   .filter(s=>s>=view.today&&s<=last&&(s!==view.today||tTimes(l.slots)[0]>tClock())&&(!view.dateRows?.[s]||view.dateRows[s].some(o=>o.id===l.id&&!o.coverDate)))
+ if(l.moveDate){
+  if(!occurrences.includes(l.moveDate))return teacherDropError('elapsed')
+  occurrences.splice(0,occurrences.length,l.moveDate)
+ }
  const source=occurrences.includes(stamp)?stamp:occurrences[0]
  let once=!!source&&!retry&&!substitute,swap=null,dateRevision
  const dateTitle=s=>text(abbr[dayIndex(s)])+', '+tStamp(s,{day:'numeric',month:'short',year:'numeric'})
@@ -807,7 +844,7 @@ function propose(l,retry,kind='move',previous=null){
  ${dialogHeading(title)}
  <div class="class-summary"><b>${esc(l.subjects)} · ${esc(l.groups)}</b><small>${periodName(l.slotId)} · ${describeLesson(l)}</small></div>
  <div class="target" ${substitute?'hidden':''}>
- <div class="scope-switch" ${source?'':'hidden'}>
+ <div class="scope-switch" ${source&&!l.moveDate?'':'hidden'}>
  <button type="button" name="once" aria-pressed="${once}">${text('Бір рет|Только один раз|Just once')}</button>
  <button type="button" name="repeat" aria-pressed="${!once}">${text('Әр аптада|Каждую неделю|Every week')}</button></div>
  <small class="scope-help"></small>
@@ -867,7 +904,7 @@ function propose(l,retry,kind='move',previous=null){
   }
   grid.textContent=text('Бос уақытты іздеу…|Ищем свободное время…|Finding free times…')
   try{
-   const result=await action('freeOptions',{lesson:l.id,before:l,day:selectedDay,...dateFields()})
+   const result=(serial===1&&previous?.result)||await action('freeOptions',{lesson:l.id,before:l,day:selectedDay,...dateFields()})
    if(!valid())return
    dateRevision=result.revision
    const sameDay=once?fields.sourceDate.value===fields.targetDate.value:selectedDay===String(l.day)
@@ -923,7 +960,11 @@ function propose(l,retry,kind='move',previous=null){
     const btn=e.target.closest('[data-period]')
     if(btn)pick(periods[btn.dataset.period],fields.rooms.value||original.rooms)
    }
-   pick(free.find(p=>p.slot===preferred)||free[0],room)
+   const desired=free.find(p=>p.slot===preferred)
+   if(!desired&&previous?.drag&&preferred===previous.slot){
+    fields.slots.value=''
+    alert.textContent=text('Бұл уақыт қолжетімсіз. Басқа уақытты таңдаңыз.|Выбранное время недоступно. Выберите другое время.|This time is unavailable. Choose another period.')
+   }else pick(desired||free[0],room)
   }catch(err){
    if(!valid())return
    if(['session','revoked'].includes(err.message))return signOut(err.message)
@@ -944,7 +985,7 @@ function propose(l,retry,kind='move',previous=null){
    const to=once?dateTitle(fields.targetDate.value):text(days[fields.day.value])
    const line=(subject,stamp,sid,rid)=>`<div><strong>${esc(subject)}</strong><span>${stamp} · ${periodName(sid)} · ${esc(view.catalog.slots.find(o=>o.id===sid)?.name)}<small>${esc(roomName(rid))}</small></span></div>`
    path.innerHTML=`<b>${text('Өзгерістен кейін|Как будет после изменения|After the change')}</b>`+
-    line(l.subjects,to,fields.slots.value,fields.rooms.value)+(swap?line(swap.subject,from,l.slotId,swap.returnRoom):'')
+    line(l.subjects,to,fields.slots.value,fields.rooms.value)+(swap?line([swap.subject,swap.group].filter(Boolean).join(' · '),from,l.slotId,swap.returnRoom):'')
   }
   assessment.hidden=!ready
   submit.disabled=true
@@ -1077,7 +1118,15 @@ function propose(l,retry,kind='move',previous=null){
    view=result
    if(form.isConnected)modal.close()
    draw()
-   $('.changed')?.scrollIntoView({block:'nearest'})
+   const moved=previous?.drag&&decision?.status==='approved'&&Array.from(main.querySelectorAll('[data-drop-slot]')).find(el=>
+    el.dataset.dropSlot===data.changes.slots&&el.dataset.dropDay===data.changes.day&&el.getClientRects().length)?.querySelector('[data-grab]')
+   if(moved){
+    moved.focus({preventScroll:true})
+    const grid=moved.closest('.kt-grid')
+    const focusArea=grid&&grid.offsetHeight<innerHeight-90?grid:moved
+    focusArea.scrollIntoView({block:'center',behavior:'instant'})
+    moved.classList.add('kt-just-moved')
+   }else $('.changed')?.scrollIntoView({block:'nearest'})
    live?.refresh()
   }catch(err){
    if(session!==token)return
@@ -1185,7 +1234,7 @@ document.addEventListener('click',e=>{
   if(view?.automatic&&decision?.alternatives?.[id])propose(view.lessons.find(l=>l.id===decision.lesson),decision.alternatives[id])
   return
  }
- if(['move','swap','roomOnly','weeklyCover'].includes(k)){propose(view.lessons.find(l=>l.id===id),null,k);return}
+ if(['move','swap','roomOnly','weeklyCover'].includes(k)){propose(KesteAI.week(view,teacherWeek()).find(l=>l.id===id),null,k);return}
  if(k==='week'){
   weekDate=id==='today'?'':KesteAI.shift(weekDate||view.today,id==='prev'?-7:7)
   day='all';recent=null;draw();return

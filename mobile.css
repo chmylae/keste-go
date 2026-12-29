@@ -248,4 +248,13 @@ dialog:has(.kg-inbox){width:min(94vw,590px);overflow-wrap:anywhere}
  dialog:has(.kg-inbox){padding:16px}
 }
 @media print{.kg-bell,.kg-summary{display:none}}
+.kt-lesson[draggable=true]{cursor:grab}
+.kt-lesson[draggable=true]:active{cursor:grabbing}
+.kt .kt-just-moved{outline:3px solid #19845d;outline-offset:-3px}
+.kt .drag-source{opacity:.45}
+.kt .drop-hover,.kt .checking-drop{outline:3px solid #2853e5;outline-offset:-3px;background:#dceaff!important}
+.kt .drop-hover:has(.kt-lesson){outline-color:#7643d1;background:#eee9ff!important}
+.kt .checking-drop{cursor:progress}
+.kt .kt-how:has(.kt-drop-error){flex-wrap:wrap}
+.kt-drop-error{flex-basis:100%;padding:10px 14px;border:1px solid #f2c797;border-radius:12px;background:#fff5e6;color:#863c0a;font-size:14px}
 

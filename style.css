@@ -477,3 +477,27 @@ body>dialog[aria-labelledby="modal-title"] button[type=submit]{min-height:48px;m
  #campus-sk .lesson-row+.ops{grid-column:2}
  #campus-sk .entry:has(.lesson-row) .ops{margin-bottom:-6px}
 }
+.sk-board{background:white;border:1px solid #dce4f4;border-radius:20px;padding:clamp(10px,2vw,22px);margin:16px 0 28px;min-width:0;max-width:100%}
+.sk-tools,.sk-tools>div{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.sk-tools>div{align-items:center;gap:6px;margin-left:auto}
+.sk-tools label{flex:1 1 150px;max-width:260px}
+.sk-tools input[type=date]{width:auto}
+.sk-board .note{margin:14px 0;line-height:1.45}
+.sk-scroll{overflow:auto;max-height:72vh;overscroll-behavior-x:contain}
+.sk-board table{width:100%;border-spacing:4px;table-layout:fixed;min-width:780px}
+.sk-board th{position:sticky;top:0;z-index:1;color:#486084;background:#f6f8fc;padding:9px 3px;border-radius:8px;font-size:13px}
+.sk-board th:first-child{width:66px;left:0}
+.sk-board thead th:first-child{z-index:2}
+.sk-board td{border-radius:11px;padding:0;height:76px;vertical-align:top;background:#f6f8fc}
+.sk-board td button{width:100%;height:100%;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:11px;background:transparent;color:#7487a5;font-size:19px;padding:8px;white-space:normal}
+.sk-board td [data-grab]{background:#e9f0ff;border-left:3px solid #6789ee;color:#16336a;text-align:left;font-size:13px;align-items:start;gap:5px;overflow-wrap:anywhere;line-height:1.3}
+.sk-board td small{font-size:12px;color:#40567c}
+.sk-board td em{color:#5e3ac6;font-size:12px;font-style:normal;font-weight:bold}
+#campus-sk [draggable=true][data-grab]{cursor:grab}
+#campus-sk .sk-board button[data-grab]:active{transform:none;cursor:grabbing}
+.sk-board td button:disabled{opacity:.6;cursor:default}
+.sk-board td button:enabled:hover,.sk-board td .picked,#campus-sk .drop-hover,#campus-sk .checking-drop{outline:2px solid #335ee4;outline-offset:-2px;background:#e6efff}
+#campus-sk .drop-hover:has([data-grab]){outline-color:#7844cd}
+#campus-sk .drag-source{opacity:.4}
+.sk-route{padding:14px;background:#f0f5ff;border-radius:12px;line-height:1.65;font-size:14px}
+@media(max-width:680px){.sk-tools>div{margin:0}.sk-tools label{max-width:none}.sk-board table{min-width:740px}}

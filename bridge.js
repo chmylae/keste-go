@@ -4,6 +4,8 @@ const campusUrl=location.origin+'/'
 const adminUrl='/admin/'
 if(!linked)window.addEventListener('hashchange',()=>location.reload())
 const messages={
+ elapsed:'Сабақ басталып кетті. Келесі аптаны таңдаңыз.|Пара уже началась. Выберите будущую дату.|This class has started. Pick a future date.',
+ busy:'Уақыт немесе кабинет бос емес.|Время или кабинет уже заняты.|The time or room is already taken.',
  booked:'Белсенді бронь бар. Броньдарды тексеріңіз.|Изменения затрагивают бронь. Проверьте раздел «Бронирование».|This change affects a reservation. Check room bookings.',
   dated:'Күнге бекітілген алмастыруға кедергі бар.|Изменение затронет подтверждённую разовую замену.|This conflicts with a confirmed one-day cover.',
  generating:'Есептеу жүріп жатыр. Қайталап көріңіз.|Уже идёт расчёт. Повторите через несколько секунд.|A solver is running. Try again shortly.',
