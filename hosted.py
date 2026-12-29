@@ -6,6 +6,7 @@ import sqlite3
 import threading
 from urllib.parse import urlsplit
 
+import certifi
 import psycopg
 import portal
 import server
@@ -138,7 +139,8 @@ if __name__ == "__main__":
     if not domain or not urlsplit(dsn).hostname:
         raise SystemExit("Missing hosting configuration")
     params = psycopg.conninfo.conninfo_to_dict(dsn)
-    params.update(sslmode='verify-full', sslrootcert='system')
+    # The bundled libpq/OpenSSL on Render may not locate the distro's CA directory.
+    params.update(sslmode='verify-full', sslrootcert=certifi.where())
     db = Postgres(psycopg.conninfo.make_conninfo(**params))
     db.setup()
     server.student_push.start(db.connect, domain)
