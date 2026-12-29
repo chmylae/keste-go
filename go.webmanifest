@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Keste Go",
+  "short_name": "Keste Go",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2853e5",
+  "icons": [
+    {
+      "src": "./assets/go-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "./assets/go-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}
