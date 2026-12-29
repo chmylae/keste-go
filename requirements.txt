@@ -1,0 +1,4 @@
+ortools==9.14.6206
+pywebpush==2.5.0
+
+psycopg[binary]==3.2.13

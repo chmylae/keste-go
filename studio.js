@@ -175,10 +175,23 @@ const Studio=(()=>{
     return `<div class="sk-widget"><label><input type="color" data-subject="${esc(name)}" value="${typeof c==='string'?c:fallback}">${esc(name)}</label><button data-clear="${esc(name)}" aria-label="${text('Түсті қайтару|Сбросить цвет|Reset color')}">${ic('rotate-ccw')}</button></div>`
    }).join('')||`<small>${text('Кестеде пәндер жоқ|В расписании пока нет предметов|No subjects in your schedule yet')}</small>`}`
  }
+ function ai(){
+  const samples=[
+   'Ғарыш, күлгін батырмалар және мөлдір карточкалар|Космос, фиолетовые кнопки и прозрачные карточки|Space with purple buttons and glass cards',
+   'Жасыл реңктер, ірі қаріп, анимациясыз|Зелёные оттенки, крупный шрифт, без анимации|Green tones, large text, no animations',
+   'Жылы минимализм және шабдалы түсті акценттер|Тёплый минимализм с персиковыми акцентами|Warm minimalism with peach accents'
+  ]
+  return `<div class="sk-magic">${ic('sparkles')}<b>${text('Өз стиліңізді сипаттаңыз|Опишите свой стиль|Describe your style')}</b></div>
+   <textarea maxlength="700" rows="4" aria-label="${text('Сипаттама|Описание|Description')}" placeholder="${text(samples[0])}">${esc(aiText)}</textarea>
+   <small>${text('GroqCloud тек осы мәтінді алады. Фото мен кесте жіберілмейді.|GroqCloud получит только это описание. Фото и расписание останутся в Keste Go.|Only your description goes to GroqCloud. Photos and schedules stay in Keste Go.')}</small>
+   <button class="sk-primary sk-generate" data-do="generate">${ic('sparkles')}${text('Жіберу және құру|Отправить и создать|Send and generate')}</button>
+   ${aiUndo?`<button class="sk-undo" data-do="undo">${ic('undo-2')}${text('Қайтару|Отменить вариант ИИ|Undo AI suggestion')}</button>`:''}
+   ${heading('Идеялар|Идеи для оформления|Ideas')}
+   ${samples.map(s=>`<button class="sk-sample" data-do="sample">${text(s)}${ic('arrow-up-left')}</button>`).join('')}`
+ }
  function controls(reset=false){
   const box=editor.querySelector('.sk-controls'),pos=reset?0:box.scrollTop
-  box.innerHTML=pane==='look'?looks():schedule()
-  box.insertAdjacentHTML('afterbegin','<div class="sk-privacy">'+text(localOnly)+'</div>')
+  box.innerHTML=pane==='look'?looks():pane==='plan'?schedule():ai()
   editor.querySelectorAll('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pane===pane))
   icons()
   box.scrollTop=pos
@@ -208,7 +221,7 @@ const Studio=(()=>{
     <div class="sk-panel"><div class="sk-tabs">
     <button data-pane="look">${ic('swatch-book')}${text('Стиль|Стиль|Style')}</button>
     <button data-pane="plan">${ic('panels-top-left')}${text('Кесте|Расписание|Schedule')}</button>
-</div>
+    <button data-pane="ai">${ic('sparkles')}${text('ЖИ|ИИ|AI')}</button></div>
     <div class="sk-controls"></div></div>
     <div class="sk-canvas"><div class="sk-preview-bar"><span>${ic('eye')}${text('Алдын ала қарау|Предпросмотр|Live preview')}</span>
     <button data-do="expand" aria-pressed="false">${ic('maximize-2')}${text('Ашу|Развернуть|Expand')}</button></div>
@@ -284,6 +297,27 @@ const Studio=(()=>{
    }else lock(false,text('Сақталмады. Қайталаңыз.|Не удалось сохранить. Повторите попытку.|Could not save. Try again.'))
   }
  }
+ async function generate(){
+  if(!aiText.trim()){editor.querySelector('textarea').focus();return}
+  const current=editor
+  lock('design',text('ЖИ стиль дайындауда…|ИИ подбирает стиль…|Designing…'))
+  try{
+   const result=await action('design',{text:aiText,sendToGroq:true})
+   if(editor!==current)return
+   if(!result.patch)throw Error(result.problem)
+   aiUndo={...structuredClone(draft)}
+   Object.assign(draft,result.patch)
+   if(result.patch.layout)applyLayout()
+   draw()
+   controls()
+   lock(false,text('Стиль дайын|Вариант готов. Сохраните, если нравится.|Preview ready. Save to keep it.'))
+  }catch(e){
+   if(editor!==current)return
+   if(['session','revoked'].includes(e.message))return signOut(e.message)
+   const why={missing:'GroqCloud қосылмаған|GroqCloud не настроен|GroqCloud not configured',key:'Groq кілтін тексеріңіз|Проверьте ключ Groq|Check Groq key',secret:'Кілтті алып тастаңыз|Удалите ключ из описания|Remove the secret from your description',limit:'Кейінірек қайталаңыз|Лимит Groq. Повторите позже.|Groq rate limit. Try later.',format:'Басқаша сипаттаңыз|Опишите стиль другими словами|Try a different description'}
+   lock(false,text(why[e.message]||'ЖИ қолжетімсіз|ИИ недоступен. Попробуйте позже.|AI unavailable. Try later.'))
+  }
+ }
  function click(e){
   const b=e.target.closest('button')
   if(!b||b.closest('.sk-screen'))return
@@ -293,7 +327,7 @@ const Studio=(()=>{
   if(d.pane){pane=d.pane;controls(true);return}
   if(d.do==='save')return save()
   if(d.do==='cancel')return cancel()
-  
+  if(d.do==='generate')return generate()
   if(d.do==='sample'){editor.querySelector('textarea').value=aiText=b.textContent.trim();return}
   if(d.do==='expand'){
    const big=editor.classList.toggle('expanded')

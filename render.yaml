@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: smartkeste-go
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: hosted
+    buildCommand: python -m pip install --no-cache-dir -r requirements.txt
+    startCommand: python -B hosted.py
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+

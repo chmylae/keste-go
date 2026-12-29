@@ -131,3 +131,121 @@
  .inside .top{min-height:52px}
 }
 
+/* Teacher tasks and dated lesson changes */
+.inside .kt-user .kt-exit,.kt .kt-options .kt-print-label{display:inline-flex;gap:7px;width:auto;padding:0 11px;font-size:14px}
+.kt-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;margin-bottom:16px}
+.inside .kt-tools button,dialog .kt-detail-actions .kt-choice{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:11px;padding:14px 16px;min-height:66px;background:#fff;color:#162948;border:1px solid #dfe6f1;border-radius:15px;margin:0;width:100%;white-space:normal;line-height:1.3;transition:transform .18s,border-color .2s,box-shadow .2s}
+.inside .kt-tools button>svg:first-child,dialog .kt-choice>svg:first-child{display:block;width:37px;height:37px;flex:none;padding:9px;border-radius:11px;color:#225bd2;background:#eaf1ff;margin:0}
+.inside .kt-tools button[data-action=history]>svg:first-child,dialog .kt-choice[data-action^="roomOnly:"]>svg:first-child{color:#07755c;background:#e1f7ef}
+.inside .kt-tools button.sick-day>svg:first-child,dialog .kt-choice[data-action^="dateCover:"]>svg:first-child{background:#ffe9ec;color:#bb3446}
+.inside .kt-tools button[data-ai=ask]>svg:first-child,dialog .kt-choice[data-action^="swap:"]>svg:first-child{background:#f1edff;color:#663dcb}
+.inside .kt-tools button:hover,dialog .kt-detail-actions .kt-choice:hover{border-color:#9ab7f6;box-shadow:0 4px 12px #1929610d;transform:translateY(-1px)}
+.inside .kt-tools span,dialog .kt-choice span{display:grid;gap:4px;min-width:0}
+.inside .kt-tools b,dialog .kt-choice b{font-size:15px;font-weight:650;letter-spacing:-.015em}
+.inside .kt-tools small,dialog .kt-choice small{font-size:13px;font-weight:400;color:#50607b;line-height:1.35}
+.inside .kt-tools button>b{margin-left:auto;background:#edf0ff;color:#2743bb;padding:3px 7px;border-radius:9px}
+.kt .kt-how{display:flex;align-items:center;gap:9px;line-height:1.4;font-size:14px;font-weight:500;color:#364761;padding:9px 12px;border-radius:10px;background:#ffffffed;margin:0 0 12px}
+.kt-how svg{flex:none;color:#355dce}
+dialog:has(.kt-detail){width:min(94vw,530px);max-width:94vw}
+dialog .kt-detail-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+dialog .kt-detail-actions .kt-choice{padding:11px 13px}
+dialog .kt-choice>svg:last-child{margin-left:auto;color:#667795}
+dialog .proposal .target:not([hidden]){gap:12px}
+.proposal .scope-switch,.proposal .date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.proposal .scope-switch{gap:4px;border-radius:14px;padding:4px;background:#edf1f7}
+.proposal .scope-switch button{color:#4d607e;font-size:14px;min-height:42px;padding:6px 9px;border-radius:11px;background:transparent;font-weight:600}
+.proposal .scope-switch [aria-pressed=true]{background:white;color:#214aca;box-shadow:0 1px 6px #1123551c}
+.proposal .scope-help{font-size:13px;line-height:1.45;color:#415478}
+.proposal .date-fields:has([hidden]){grid-template-columns:1fr}
+.proposal .date-fields :is(input,select){font:500 15px/1.4 "Segoe UI",sans-serif;background:white;color:#17284b;max-width:100%;width:100%;min-width:0;padding:10px;border-radius:11px;min-height:45px;border:1px solid #ccd6e6;box-sizing:border-box}
+.proposal .free-grid:empty{display:none}
+.proposal .free-grid>div{grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr))}
+.proposal .free-grid button[data-period]{align-content:start;white-space:normal;overflow-wrap:anywhere}
+.proposal .free-grid .no-period{background:#fff5de;color:#705021;border-radius:12px;padding:10px 12px;font-size:14px}
+.proposal .move-path>div{display:grid;gap:4px;margin-top:8px}
+.proposal .move-path strong{white-space:normal;overflow-wrap:anywhere}
+.proposal .move-path span{line-height:1.45}
+.proposal button.dark:disabled{opacity:.65;cursor:default}
+@media(max-width:1000px){
+ .kt-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(max-width:760px){
+ .inside .kt-user .kt-exit,.kt .kt-options .kt-print-label{display:none}
+ .inside .kt-tools button{padding:11px;align-items:flex-start;gap:7px;flex-direction:column;position:relative}
+ .inside .kt-tools button>svg:first-child{width:31px;height:31px;padding:6px}
+ .inside .kt-tools b{font-size:14px}
+ .inside .kt-tools small{font-size:12px}
+ .inside .kt-tools button>b{position:absolute;right:10px;top:12px}
+ .kt .kt-how{font-size:13px}
+ .kt-tools{margin-bottom:12px}
+}
+@media(max-width:520px){
+ .proposal .date-fields{grid-template-columns:minmax(0,1fr)}
+ .proposal .free-grid>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .proposal .free-grid button[data-period]{padding:10px 8px}
+ .proposal .free-grid [data-period] b{font-size:13px}
+ .proposal .scope-switch button{font-size:13px}
+}
+.proposal .move-review{display:grid;gap:12px;align-content:start;min-width:0}
+.proposal .switch-kind{font-size:14px;min-height:42px;font-weight:600;background:#f1efff;border-radius:11px;padding:9px 14px;color:#523abb}
+.proposal .switch-kind:hover{background:#e7e2ff}
+.proposal [data-exchange]:hover{outline:2px solid #8b77de}
+.proposal .move-review [role=alert]:empty{display:none}
+.proposal .move-review textarea{width:100%;box-sizing:border-box}
+.inside .kt-user .sk-trigger.sk-full{max-width:185px}
+@media(max-width:980px){
+ .inside .kt-user .sk-trigger.sk-full{font-size:0;gap:0;padding:10px}
+}
+@media(min-width:880px){
+ dialog:has(.proposal .target:not([hidden])){width:min(950px,95vw);max-width:95vw}
+ dialog .proposal:has(.target:not([hidden])){display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:16px 24px}
+ .proposal>.between,.proposal>.class-summary{grid-column:1/-1}
+ .proposal .target{align-content:start}
+ .proposal .move-review{position:sticky;top:0;align-self:start}
+ .proposal .move-path{padding:15px}
+ .proposal .free-grid>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media print{.kt-tools,.kt .kt-how{display:none}}
+
+/* Student schedule notifications */
+.schedule>.kg-heading{flex-wrap:wrap;gap:10px}
+.kg-heading .kg-bell{margin-left:auto;border:1px solid #d4dff6;color:#2149b4;background:white;border-radius:13px;padding:9px 13px;min-height:42px;font-size:14px}
+.kg-bell b{border-radius:20px;min-width:22px;padding:1px 5px;background:#c52b43;color:#fff;font-size:13px}
+dialog:has(.kg-inbox){width:min(94vw,590px);overflow-wrap:anywhere}
+.kg-inbox,.kg-summary{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.kg-summary:not(:empty),.kg-inbox{margin:14px 0}
+.kg-inbox{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.kg-inbox [role=alert]:empty,.kg-browser:empty{display:none}
+.kg-inbox button,.kg-summary button{font-size:14px;color:#2149b4;min-height:38px;gap:6px;text-align:left}
+.kg-inbox button:hover,.kg-summary button:hover{text-decoration:underline}
+.kg-inbox>button{justify-self:end}
+.kg-browser{border-bottom:1px solid #dbe3f3;padding-bottom:12px}
+.kg-notice{border:1px solid #dbe3f3;background:white;color:#192a49;padding:14px 17px;border-radius:16px}
+.kg-notice.kg-new{background:#f1f6ff;border-color:#aec8ff}
+.kg-head,.kg-buttons{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.kg-head{font-size:16px}
+.kg-new .kg-head{color:#1641ae}
+.kg-head time,.kg-browser small,.kg-lesson small{font-size:13px;color:#506582;display:block}
+.kg-head time{margin-left:auto}
+.kg-lesson{padding-top:10px;margin-top:10px;border-top:1px solid #d4dff3}
+.kg-lesson>b{font-size:15px}
+.kg-line{display:grid;grid-template-columns:63px minmax(0,1fr);margin-top:7px}
+.kg-line:first-of-type:not(:last-of-type){color:#506582}
+.kg-line:last-of-type{font-weight:600}
+.kg-lesson button{margin-top:7px}
+.kg-buttons{justify-content:flex-end}
+.kg-buttons button,.kg-browser button{padding:6px 11px;border-radius:10px;background:white;border:1px solid #cbd9f4}
+.kg-browser small{margin-top:5px}
+.kg-browser button{margin:0 5px 5px 0}
+.kg-browser [data-action="pushTest"]{background:#2149b4;color:#fff}
+.schedule .ai-week{scroll-margin-top:85px}
+@media(max-width:600px){
+ .kg-heading .kg-bell{margin:0;min-height:40px;padding:7px 10px}
+ .kg-heading .sync-badge{margin-left:auto}
+ .kg-notice{padding:12px}
+ .kg-head time{margin:0;flex-basis:100%}
+ .kg-line{grid-template-columns:55px minmax(0,1fr)}
+ dialog:has(.kg-inbox){padding:16px}
+}
+@media print{.kg-bell,.kg-summary{display:none}}
+

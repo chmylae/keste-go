@@ -1,0 +1,66 @@
+body [data-open-rooms]{display:flex;width:100%;align-items:center;gap:10px;background:#edf3ff;color:#1b49b6;border:1px solid #dae5fd;border-radius:14px;padding:13px 17px;font-size:15px;line-height:1.25;font-weight:650;min-height:48px;margin:12px 0 16px;cursor:pointer}
+body [data-open-rooms]:hover{background:#dfeaff}
+[data-open-rooms] svg:last-child{margin-left:auto;width:17px}
+body:has(dialog.rb[open]){overflow:hidden}
+body dialog.rb{color:#14223d;background:#fff;padding:0;border:none;width:min(835px,96vw);max-width:none;max-height:92dvh;margin:auto;box-shadow:0 25px 90px #0816304a;border-radius:24px;overflow:hidden;font:15px/1.4 "Segoe UI",Arial,sans-serif}
+body dialog.rb[open]{display:flex;flex-direction:column}
+dialog.rb::backdrop{background:#07153280;backdrop-filter:blur(5px)}
+dialog.rb *{box-sizing:border-box}
+dialog.rb button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 13px;gap:6px;font:600 14px/1.35 "Segoe UI",Arial,sans-serif;cursor:pointer;border:none;border-radius:12px;background:#f0f4fb;color:#344766;white-space:normal}
+dialog.rb button:hover{box-shadow:inset 0 0 0 2px #7896eb}
+dialog.rb button[aria-pressed=true],dialog.rb button.rb-primary{color:white;background:#2552d7}
+dialog.rb .rb-top,.rb-selection,.rb-filters,.rb-modes,.rb-periods,.rb-item{display:flex;align-items:center;gap:12px}
+dialog.rb .rb-top{padding:17px 24px;border-bottom:1px solid #e4e9f4}
+.rb-top>span{display:grid;place-items:center;border-radius:12px;width:40px;height:40px;color:#2454df;background:#eaf0ff}
+.rb-top h2{font-size:22px;margin:0;letter-spacing:-.04em;font-weight:700;line-height:1.15}
+.rb-top button{margin-left:auto}
+.rb-body{min-height:100px;padding:18px 24px 22px;overflow:auto;overscroll-behavior:contain}
+.rb-filters{align-items:end}
+dialog.rb label{display:grid;gap:6px;color:#485873;font-size:13px;font-weight:600;flex:1;min-width:0}
+dialog.rb select,dialog.rb input{appearance:auto;min-width:0;width:100%;padding:10px 12px;background:#fff;color:#17284b;border:1px solid #cfd9ea;border-radius:12px;font-size:16px;height:46px}
+.rb-periods{overflow:auto;gap:7px;margin:15px 0 10px;padding-bottom:5px}
+dialog.rb .rb-periods button{display:grid;min-width:125px;white-space:nowrap;gap:3px;flex:1;padding:10px}
+dialog.rb small{font-size:12px;display:block;line-height:1.35;font-weight:500;color:inherit}
+.rb-modes{gap:6px;flex-wrap:wrap}
+dialog.rb .rb-modes button{font-size:13px;padding:8px 12px;background:white}
+dialog.rb .rb-modes button[aria-pressed=true]{background:#dfeaff;color:#1947bf}
+.rb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(111px,1fr));gap:9px;margin-top:13px}
+dialog.rb button.rb-tile{display:grid;gap:3px;text-align:left;justify-content:stretch;padding:11px 13px;border:1px solid #dfe5ef;background:#f5f7fb;color:#61708c;min-width:0;overflow-wrap:anywhere}
+dialog.rb button.rb-free{background:#ebfaf4;color:#13664d;border-color:#c5ecdd}
+dialog.rb button.rb-booking{background:#fff4e4;color:#925314;border-color:#ffe1b9}
+dialog.rb button.rb-event,dialog.rb button.rb-maintenance{background:#fff0f2;color:#933444;border-color:#ffd7dc}
+dialog.rb button.rb-tile[aria-pressed=true]{box-shadow:inset 0 0 0 2px #2759dd;border-color:#2759dd}
+.rb-tile b{font-size:21px;line-height:1.15}
+.rb-tile span{font-size:12px}
+.rb-foot{padding:14px 24px 18px;border-top:1px solid #e0e8f6;background:white}
+.rb-foot:empty{display:none}
+.rb-foot [role=status]:not(:empty),dialog.rb .rb-tip{margin:9px 0;color:#344f91;background:#f0f5ff;border-radius:10px;padding:10px 12px;font-size:14px}
+.rb-selection{flex-wrap:wrap}
+.rb-selection>div{flex:1;min-width:170px}
+dialog.rb .rb-selection select{width:auto}
+.rb-selection small{color:#627293;margin-top:3px}
+dialog.rb .rb-cancel{background:#ffeef0;color:#a7243d}
+.rb-list{display:grid;gap:8px;margin-top:16px}
+dialog.rb button.rb-item{text-align:left;justify-content:space-between;padding:13px 15px}
+.rb-wait,dialog.rb .rb-retry{margin:18px 24px}
+.rb[aria-busy=true] .rb-body,.rb[aria-busy=true] .rb-foot{pointer-events:none;opacity:.65}
+@media(max-width:620px){
+ body dialog.rb{width:100%;max-height:95dvh;border-radius:21px 21px 0 0;margin:auto 0 0}
+ dialog.rb .rb-top{padding:14px 15px;gap:8px}
+ .rb-top h2{font-size:19px}
+ .rb-top>span{width:34px;height:34px;flex:none}
+ .rb-body{padding:14px}
+ .rb-foot{padding:11px 15px calc(15px + env(safe-area-inset-bottom))}
+ .rb-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ dialog.rb button.rb-tile{padding:10px 8px}
+ .rb-modes,.rb-filters{gap:5px}
+ .rb-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:6px;overflow:visible}
+ dialog.rb .rb-periods button{min-width:0;padding:9px 4px;font-size:13px}
+ dialog.rb .rb-periods small{font-size:11px}
+ dialog.rb .rb-modes button{padding:7px;font-size:12px}
+ dialog.rb input,dialog.rb select{padding-inline:6px}
+ .rb-selection{gap:8px}
+ dialog.rb .rb-selection button{flex:1;min-height:45px}
+ .rb-selection>div{min-width:100%}
+}
+@media print{[data-open-rooms],dialog.rb{display:none!important}}
